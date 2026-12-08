@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Kinetra arastirma raporunu uretir: python3 scripts/build_pdf.py [cikti.pdf]"""
+"""Kinetra arastirma raporunu uretir: python3 scripts/build_pdf.py [cikti.pdf]
+
+DejaVu fontlari su sirayla aranir: KINETRA_FONT_DIR, Linux sistem dizinleri,
+kuruluysa matplotlib'in paketledigi fontlar (macOS icin: pip install matplotlib).
+"""
+import os
 import sys
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
@@ -11,11 +16,23 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
                                 PageBreak, Preformatted, KeepTogether)
 
-FD = "/usr/share/fonts/truetype/dejavu/"
-pdfmetrics.registerFont(TTFont("DV", FD + "DejaVuSans.ttf"))
-pdfmetrics.registerFont(TTFont("DVB", FD + "DejaVuSans-Bold.ttf"))
-pdfmetrics.registerFont(TTFont("DVI", FD + "DejaVuSans-Oblique.ttf"))
-pdfmetrics.registerFont(TTFont("DVM", FD + "DejaVuSansMono.ttf"))
+def font_dir():
+    dirs = [os.environ.get("KINETRA_FONT_DIR", ""), "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu"]
+    try:
+        import matplotlib
+        dirs.append(os.path.join(os.path.dirname(matplotlib.__file__), "mpl-data", "fonts", "ttf"))
+    except ImportError:
+        pass
+    for d in dirs:
+        if d and os.path.isfile(os.path.join(d, "DejaVuSans.ttf")):
+            return d
+    sys.exit("DejaVu fontları bulunamadı: KINETRA_FONT_DIR ayarla ya da 'pip install matplotlib' kur.")
+
+FD = font_dir()
+pdfmetrics.registerFont(TTFont("DV", os.path.join(FD, "DejaVuSans.ttf")))
+pdfmetrics.registerFont(TTFont("DVB", os.path.join(FD, "DejaVuSans-Bold.ttf")))
+pdfmetrics.registerFont(TTFont("DVI", os.path.join(FD, "DejaVuSans-Oblique.ttf")))
+pdfmetrics.registerFont(TTFont("DVM", os.path.join(FD, "DejaVuSansMono.ttf")))
 pdfmetrics.registerFontFamily("DV", normal="DV", bold="DVB", italic="DVI", boldItalic="DVB")
 
 INK = colors.HexColor("#14213D"); ACC = colors.HexColor("#0B7A75"); MUT = colors.HexColor("#5C677D")
@@ -24,8 +41,8 @@ BG = colors.HexColor("#F3F6F9"); WARN = colors.HexColor("#9A3412"); LINE = color
 S = {
  "title": ParagraphStyle("title", fontName="DVB", fontSize=26, leading=32, textColor=INK),
  "sub": ParagraphStyle("sub", fontName="DV", fontSize=12, leading=17, textColor=MUT),
- "h1": ParagraphStyle("h1", fontName="DVB", fontSize=15, leading=20, textColor=INK, spaceBefore=14, spaceAfter=6),
- "h2": ParagraphStyle("h2", fontName="DVB", fontSize=11, leading=15, textColor=ACC, spaceBefore=9, spaceAfter=3),
+ "h1": ParagraphStyle("h1", fontName="DVB", fontSize=15, leading=20, textColor=INK, spaceBefore=14, spaceAfter=6, keepWithNext=1),
+ "h2": ParagraphStyle("h2", fontName="DVB", fontSize=11, leading=15, textColor=ACC, spaceBefore=9, spaceAfter=3, keepWithNext=1),
  "p": ParagraphStyle("p", fontName="DV", fontSize=9.5, leading=14, textColor=colors.black, spaceAfter=5, alignment=TA_LEFT),
  "b": ParagraphStyle("b", fontName="DV", fontSize=9.5, leading=13.5, leftIndent=12, bulletIndent=2, spaceAfter=2),
  "note": ParagraphStyle("note", fontName="DVI", fontSize=8.5, leading=12, textColor=WARN, spaceAfter=5),
@@ -57,7 +74,8 @@ story += [Spacer(1, 50 * mm), Paragraph("Kinetra", S["title"]), Spacer(1, 4 * mm
           Paragraph("Fiziksel olarak tutarlı, etkileşimli video world model'i: nasıl çalışıyor, ne kadarı açık, tek kişi neresinden başlar", S["sub"]),
           Spacer(1, 60 * mm),
           Paragraph("Kaynak makale: ABot-World-0.5: Reliable Physical Intelligence via Scaling (arXiv:2612.05986, Alibaba AMAP CV Lab)", S["sub"]),
-          Paragraph("Hazırlanma tarihi: 8 Aralık 2026 · Emre için", S["sub"]), PageBreak()]
+          Paragraph("Hazırlanma tarihi: 8 Aralık 2026 · Emre için", S["sub"]),
+          Paragraph("Güncelleme: 8 Aralık 2026 · resmi depo kontrolü (amap-cvlab/ABot-World, commit ad97aac)", S["sub"]), PageBreak()]
 
 # ---------- 1 ----------
 H1("1. Kısa özet")
@@ -67,10 +85,13 @@ P("ABot-World-0.5, kullanıcının hareket, kamera ve metin komutlarına anlık 
 B(["<b>İki model:</b> Iris-5B (aksiyon koşullu video, Wan2.2 TI2V-5B tabanlı) ve Halo-30B (video + sesi tek transformer'da birlikte üreten büyük model).",
    "<b>Ana bulgu:</b> veri 150K'dan 1.2M örneğe çıkınca fizik skoru iki modelde de iki katından fazla artıyor. Lokal temas (çarpışma, yüzey) veriyle çözülüyor; çok ajanlı tepki ve uzun süreli hafıza ise model kapasitesi istiyor.",
    "<b>Hız:</b> Halo tek B200'de 480p/24 FPS, dört B200'de 720p/24 FPS. Iris tek RTX 5090'da 1280×704'te 17-21 FPS.",
-   "<b>Açıklık:</b> önceki sürümün (v0) 5B causal modeli, inference kodu ve 500 saatlik veri seti Apache-2.0 ile açık. v0.5 ağırlıkları, Halo-30B ve eğitim kodu için açık bir yayın beyanı göremedim.",
-   "<b>Senin için anlamı:</b> sıfırdan eğitmek bireysel ölçekte gerçekçi değil; ama açık 5B modeli çalıştırıp üstüne aksiyon adaptörü, olay hizalama ve kendi değerlendirme hattını kurmak tek kişiyle yapılabilir. Bölüm 10 bunun planı."])
+   "<b>Açıklık:</b> 24 Kasım 2026'dan beri v0.5'in 5B öğrenci modeli <b>Iris</b>, çift yönlü öğretmeni <b>Iris-BiT</b>, FantasyDecoder ağırlıkları, inference kodu ve 500 saatlik veri seti Apache-2.0 ile açık. "
+   "Halo-30B yalnızca barındırılan erişimle (Reactor) kullanılabiliyor; eğitim kodu yayınlanmamış.",
+   "<b>Senin için anlamı:</b> sıfırdan eğitmek bireysel ölçekte gerçekçi değil; ama açık Iris'i çalıştırıp üstüne aksiyon adaptörü, olay hizalama ve kendi değerlendirme hattını kurmak tek kişiyle yapılabilir. "
+   "Öğretmen modelin de açık olması, damıtma denemelerinde en pahalı adımı (öğretmeni eğitmek) atlamanı sağlar. Bölüm 10 bunun planı."])
 N("Okuma kapsamı: arXiv özeti, PDF'in tamamı (otomatik çıkarım üzerinden), proje sayfası ve GitHub deposu. PDF'i bir özetleyici model aracılığıyla okudum; "
-  "aşağıda 'makalede yok' dediğim yerler o çıkarımda bulunmayan bilgilerdir, sayfa sayfa elle doğrulanmadı.")
+  "aşağıda 'makalede yok' dediğim yerler o çıkarımda bulunmayan bilgilerdir, sayfa sayfa elle doğrulanmadı. "
+  "Bölüm 9 ve 10 ile 'Depo:' diye başlayan notlar, 8 Aralık 2026'da klonlanan resmi depoya göre güncellendi.")
 
 # ---------- 2 ----------
 H1("2. Sistem: Iris ve Halo")
@@ -92,6 +113,8 @@ B(["Video ve ses için <b>ayrı VAE</b>'ler var.",
    "Chunk içinde attention çift yönlü, chunk'lar arasında nedensel (yalnızca geçmişe bakar).",
    "Geçmiş, sınırlı bir <b>KV cache</b>'te tutuluyor: kapasite 21 latent frame; eski chunk'lar atılıyor."])
 N("Makalede yok: katman sayısı, hidden boyut, head sayısı, VAE sıkıştırma oranları (Halo için), parametre dağılımı.")
+N("Depo (configs/iris/long_forcing_dmd.yaml): Iris'te chunk başına 3 latent frame, local_attn_size 21, 48 kanallı latent, 1280×704 için 44×80 latent ızgara. "
+  "KV penceresi 21 × 22 × 40 = 18.480 video token'ı, üstüne 5 referans görüntüsünün (head, front, left, right, back) token'ları.")
 H2("3.2 Aksiyon koşullama")
 P("Bir aksiyon encoder'ı frame bazlı kontrolleri zaman sıralı özelliklere çeviriyor. Her DiT bloğunda <b>aksiyon koşullu AdaLN dalı</b> bu özellikleri scale/shift değerlerine eşliyor "
   "ve attention'dan önce normalize edilmiş video özelliklerini modüle ediyor. Cross-attention ile değil, normalizasyon üzerinden enjeksiyon: ucuz ve frame hizalı.")
@@ -106,6 +129,8 @@ CODE("Atama (Denk. 3):   k(i) = argmax_k |I_i ∩ E_k|   (örtüşme > 0 ise),  
 B(["Kural video ve ses latent'lerine ayrı ayrı uygulanır; sınırdaki latent en çok örtüştüğü olaya gider.",
    "Global prompt, görsel referanslar ve ortak medya bağlamı tüm token'lara açık kalır.",
    "Uygulaması basit: cross-attention'a eklenen additive bir maske. Mimariyi değiştirmeden fine-tune ile eklenebilir."])
+N("Depo: bu fikrin demodaki karşılığı 'Skill' düğmesi; lokal olay prompt'unu dört üretim chunk'ı boyunca etkinleştiriyor (depo bunu TAEC diye adlandırıyor). "
+  "Iris-BiT'in prompt JSON'u (mode: chunkwise; frame_ranges, global_prompts, action_prompts) olay etiketlerinin veri formatını gösteriyor: L2 için hazır bir şablon.")
 H2("3.4 Eğitim hedefi")
 CODE("L_AV = L_v + λ_a · L_a\n"
      "L_m  = E[ w_m(t_m) · ‖ û_m − (ε_m − z_0^m) ‖² ] ,   m ∈ {v, a}\n"
@@ -122,6 +147,8 @@ T([["Aşama", "Ne yapılıyor", "Neden"],
 P("Bu zincir literatürdeki bilinen hattın (CausVid → Self-Forcing → Rolling/Causal Forcing) ses eklenmiş ve uzun ufka taşınmış hali. "
   "Self-Forcing'in çekirdek fikri de aynı: eğitimde otoregresif rollout'u KV cache ile açıp modeli kendi ürettiği geçmişe koşullamak ve video düzeyinde bir kayıpla denetlemek.")
 N("Makalede yok: Aşama 2'nin tam kayıp fonksiyonu.")
+N("Depo: Aşama 0'ın video modeli Iris-BiT olarak açık: tüm klip üzerinde attention, mutlak RoPE, varsayılan 48 FlowMatch adımı ve CFG 3.0. "
+  "Öğrenci Iris göreli RoPE ve 4 adım (1000 / 750 / 500 / 250) kullanıyor. Aşama 1-3'ün eğitim kodu yayınlanmamış.")
 
 # ---------- 5 ----------
 H1("5. Veri: PhysTracer ve kendini iyileştirme döngüsü")
@@ -149,18 +176,21 @@ H1("6. Inference ve runtime")
 H2("6.1 FantasyDecoder")
 P("Transformer tabanlı akış halinde çalışan decoder. Sıra önemli: <b>önce zamanda upsample</b>, kompakt uzamsal ızgarada spatiotemporal attention ile iyileştirme, <b>en son uzamsal açılım</b>. "
   "Chunk içi çift yönlü, chunk arası nedensel attention; her aşamada bir chunk'lık sınırlı KV cache. Uzamsal açılımı sona bırakmak, her ekseni 8× açan uzam-öncelikli tasarıma göre 64× daha az iyileştirme token'ı ve 4.096× daha düşük karesel attention maliyeti demek.")
-T([["Decoder (480p, 22 frame)", "PSNR ↑", "LPIPS ↓", "Flicker ↓", "FPS ↑", "Bellek (GiB) ↓"],
+T([["Decoder (480p, 21 frame, RTX A6000)", "PSNR ↑", "LPIPS ↓", "Flicker ↓", "FPS ↑", "Bellek (GiB) ↓"],
    ["Wan2.2 causal", "32.68", "0.0582", "0.02252", "8.31", "8.46"],
    ["LightVAE", "28.76", "0.1243", "0.03384", "448.29", "0.255"],
    ["FantasyDecoder", "33.47", "0.0516", "0.01939", "68.63", "1.673"]], [48, 22, 24, 26, 22, 28], hl=3)
 P("Okuma: kalite olarak en iyisi, native decoder'dan 8.26× hızlı ve %80.2 daha az bellek. Ama LightVAE hâlâ yaklaşık 6.5× daha hızlı; yani bu bir kalite/hız dengesi, mutlak kazanım değil.")
+N("Depo: ölçüm koşulu (RTX A6000, 21 frame) depo README'sinden; README bunların uçtan uca FPS olmadığını da vurguluyor. FantasyDecoder ağırlıkları Iris checkpoint'inin içinde "
+  "(FantasyDecoder/model.pt) ve configs/iris/model_inference.yaml ile seçiliyor. Depodaki diğer hızlı decoder TAEW2.2 (taehv); makaledeki LightVAE ile aynı olup olmadığı yazmıyor.")
 H2("6.2 Iris runtime (tek RTX 5090, 1280×704, batch 1, 4 adım + clean-KV geçişi)")
 T([["Konfigürasyon", "FPS"],
    ["v0 native runtime + LightVAE", "15.60"],
    ["v0.5 optimize runtime + LightVAE", "21.05 (+%34.9)"],
    ["v0.5 + FantasyDecoder (SageAttention2, FP8 linear, ortak giriş kuantizasyonu)", "16.97"]], [130, 40])
 B(["Optimizasyonlar: MXFP4 DiT, SageAttention2, ortak QKV giriş kuantizasyonu, chunk'tan bağımsız aksiyon-adaptör özelliklerinin yeniden kullanımı, native RoPE füzyonu, GPU'da uint8 dönüşümü, pinned device-to-host transfer.",
-   "<b>Girdi-çıktı gecikmesi raporlanmamış.</b> Yazarlar da FPS'in gecikmeyi yansıtmadığını not ediyor. Etkileşimli bir sistem için asıl metrik bu."])
+   "<b>Girdi-çıktı gecikmesi raporlanmamış.</b> Yazarlar da FPS'in gecikmeyi yansıtmadığını not ediyor. Etkileşimli bir sistem için asıl metrik bu.",
+   "Depoda FPS ölçümü için abot_world/iris/benchmark_cli.py var (kuantizasyon türlerini karşılaştırıyor); tuş-ekran gecikmesini ölçen bir araç yok."])
 H2("6.3 FantasyEvo: prompt harness")
 P("Kullanıcının ham girdisini modele uygun global prompt + lokal olay prompt'ları + aktif aralıklara çeviren bir ajan katmanı. Harness çevrimdışı evrimleştiriliyor: "
   "değerlendirme ajanı rollout'ları dört açıdan puanlıyor (aksiyonun icrası, fiziksel sonuç, sahne bütünlüğü, görsel sadakat), evrim ajanı hata notlarından genel kural değişiklikleri öneriyor; "
@@ -203,30 +233,38 @@ B(["<b>Hakem bir model.</b> Tüm fizik skorları bir VLM'in 3 FPS'lik frame'lere
    "<b>Gecikme bilinmiyor.</b> 24 FPS akış hızı, tuşa bastıktan kaç ms sonra tepki gördüğünü söylemez.",
    "<b>Kalıcı durum temsili yok.</b> Hafıza 21 latent frame'lik KV cache'e dayanıyor; açık bir dünya durumu tutulmuyor. Uzun oturumlarda sürüklenme beklenir.",
    "<b>Az adım + düşük hassasiyet.</b> 4 adım ve FP8/MXFP4 kuantizasyonun biriken fizik hatasına etkisi henüz ölçülmemiş.",
-   "<b>Yeniden üretilebilirlik zayıf.</b> Hiperparametreler, compute bütçesi, RSI tur sayısı ve veri kaynağı dağılımı yok."])
+   "<b>Yeniden üretilebilirlik zayıf.</b> Hiperparametreler, compute bütçesi, RSI tur sayısı ve veri kaynağı dağılımı yok. Ağırlıklar açık ama eğitim kodu, PhysTracer ve RSI hattı yayınlanmadı."])
 
 # ---------- 9 ----------
 H1("9. Ne açık, ne kapalı")
 T([["Bileşen", "Durum", "Not"],
-   ["Inference kodu + Gradio demo", "Açık (Apache-2.0)", "github.com/amap-cvlab/ABot-World · Docker imajı var"],
-   ["ABot-World-0-5B-LF (causal student, v0)", "Açık", "Hugging Face: acvlab/ABot-World-0-5B-LF · ModelScope'ta da var"],
-   ["ABot-World-Explorer-500h veri seti", "Açık", "Hugging Face ve ModelScope; ayrıca Explorer-4D"],
-   ["Bidirectional teacher", "Yol haritasında, yayınlanmamış", ""],
-   ["Eğitim kodu", "Belirsiz", "Depoda açık bir eğitim kodu beyanı görmedim"],
-   ["v0.5 Iris ağırlıkları, Halo-30B, FantasyDecoder", "Belirsiz", "Makalede lisans/yayın beyanı yok; barındırılan erişim var (Studio, Reactor)"]], [58, 42, 70])
-P("Depo README'sine göre v0 modeli Ubuntu 22.04, CUDA 12.8, Python 3.12 ve RTX 5090 üzerinde test edilmiş: 720p, 16 FPS, 1.2 sn gecikme, 19 GB GPU belleği.")
-N("Depo bilgisi 9 Ekim 2026 tarihli bir kopyadan geliyor; v0.5 çıktıktan sonra README güncellenmiş olabilir. Başlamadan önce depoyu kendin kontrol et.")
+   ["Inference kodu + Gradio demo", "Açık (Apache-2.0)", "github.com/amap-cvlab/ABot-World · Docker ortam imajı: amapcvlab/abot-world:v0-env"],
+   ["Iris (v0.5 causal student, 5B)", "Açık (24 Kasım 2026)", "Hugging Face: acvlab/ABot-World-0-5-5B-Iris · ModelScope'ta da var"],
+   ["Iris-BiT (bidirectional teacher)", "Açık (24 Kasım 2026)", "Hugging Face: acvlab/ABot-World-0-5-5B-Iris-BiT · 48 adım, CFG 3.0"],
+   ["FantasyDecoder", "Açık", "Iris checkpoint'inin içinde: FantasyDecoder/model.pt"],
+   ["ABot-World-0-5B-LF (v0 causal student)", "Açık", "Hugging Face: acvlab/ABot-World-0-5B-LF · v0 README'si"],
+   ["Explorer-500h ve Explorer-4D veri setleri", "Açık", "Hugging Face ve ModelScope"],
+   ["Halo-30B", "Ağırlıklar kapalı", "Yalnızca barındırılan erişim (Reactor). Iris'in barındırılan sürümü Studio'da (abot-world.amap.com)"],
+   ["Eğitim kodu", "Yayınlanmamış", "Depoda optimizer ya da eğitim döngüsü yok; scheduler'da yalnızca training_target / training_weight yardımcıları var"],
+   ["PhysTracer, RSI, FantasyEvo, fizik benchmark'ı", "Yayınlanmamış", "Depoda bunlara ait kod yok"]], [58, 34, 78])
+H2("9.1 Çalıştırma koşulları (depo README, Docker README ve FAQ)")
+B(["<b>Yazılım:</b> Ubuntu 22.04, CUDA 12.8, Python 3.12, PyTorch 2.8.0, FlashAttention 2.8.1, SageAttention. Docker için NVIDIA Container Toolkit; en az 64 GB sistem RAM öneriliyor.",
+   "<b>GPU:</b> yalnızca NVIDIA ve tek GPU; çoklu GPU doğrulanmamış. Test kartı RTX 5090. Native FP8 per-token için compute capability 8.9+ gerekiyor (RTX 4090/5090, H100 sınıfı). "
+   "lightx2v_kernel yalnızca Blackwell (sm_120a) için derleniyor; diğer kartlarda hangi optimizasyonların devre dışı kaldığı depoda net değil.",
+   "<b>Bellek:</b> v0'ın ölçümü (720p, 16 FPS, 1.2 sn gecikme, 19 GB) v0.5'in varsayılan BF16 ayarı için geçerli değil; v0.5 için bellek rakamı verilmemiş.",
+   "<b>Platform:</b> Apple Silicon desteklenmiyor (CUDA, Triton ve xformers bağımlılıkları var); Windows önerilmiyor. Emre'nin M1 Max MacBook'unda kod okunabilir ama model çalışmaz."])
+N("Depo bilgisi 8 Aralık 2026'da klonlanan kopyadan (commit ad97aac, 4 Aralık 2026). Model kartlarındaki dosya boyutları ve ağırlık lisansı ayrıca kontrol edilmedi.")
 
 # ---------- 10 ----------
 H1("10. Sen bunu nasıl yaparsın")
 P("Dürüst çerçeve: 1.2M kürasyonlu örnek, 30B model ve çoklu B200 ile eğitim bir kurum işi. Ama bu sistemin <b>fikirleri</b> modüler ve çoğu, açık 5B model üzerinde tek kişiyle denenebilir. "
   "Aşağıdaki seviyeler birbirinin üstüne kurulur; her biri kendi başına gösterilebilir bir çıktı verir. Donanım ve süre tahminleri benim kaba tahminimdir, makaleden değil.")
 T([["Seviye", "Hedef", "Ne yaparsın", "Donanım (tahmin)"],
-   ["L0 · Çalıştır", "Sistemi elinde tut", "Depoyu Docker ile kur, 5B-LF ağırlıklarını indir, Gradio demosunu çalıştır. Pipeline'ı oku: chunk döngüsü, KV cache, aksiyon enjeksiyonu. Kendi FPS/gecikme ölçümünü al.", "1× 24-32 GB GPU (kiralık 5090/A6000 yeter)"],
+   ["L0 · Çalıştır", "Sistemi elinde tut", "Depoyu Docker ile kur, Iris (ve isteğe bağlı Iris-BiT) ağırlıklarını indir, Gradio demosunu çalıştır. Pipeline'ı oku: chunk döngüsü, KV cache, aksiyon enjeksiyonu. benchmark_cli ile FPS, kendi aracınla tuş-ekran gecikmesini ölç.", "1× NVIDIA GPU, tercihen kiralık RTX 5090 (test kartı); 64 GB sistem RAM. Mac'te çalışmaz"],
    ["L1 · Ölç", "Kendi fizik benchmark'ın", "30-50 vakalık mini set kur (çarpışma, düşme, yüzey, hafıza). Açık bir VLM'i hakem yap; makaledeki (T1+T2)/2 × 100/3 formülünü uygula. Hakem tutarlılığını elle etiketlediğin 20 vakayla sına.", "L0 ile aynı + VLM için API ya da ikinci GPU"],
-   ["L2 · EventAlign", "Zamana bağlı olay prompt'ları", "Cross-attention'a Denk. 3-4'teki additive maskeyi ekle. 500h veri setinden küçük bir alt küme al, olay aralıklarını bir VLM ile etiketle, LoRA ile fine-tune et. L1 skoruyla önce/sonra karşılaştır: makalede olmayan ablation'ı sen üretmiş olursun.", "1-4× 48-80 GB GPU, günler mertebesi"],
+   ["L2 · EventAlign", "Zamana bağlı olay prompt'ları", "Cross-attention'a Denk. 3-4'teki additive maskeyi ekle. 500h veri setinden küçük bir alt küme al, olay aralıklarını bir VLM ile Iris-BiT'in chunkwise prompt formatında etiketle, LoRA ile fine-tune et. L1 skoruyla önce/sonra karşılaştır: makalede olmayan ablation'ı sen üretmiş olursun.", "1-4× 48-80 GB GPU, günler mertebesi"],
    ["L3 · RSI döngüsü", "Kendini iyileştiren veri hattı", "L1 skorlarından grup açıklarını hesapla, softmax ağırlıklı örnekleme ile bir sonraki fine-tune turunun veri karışımını belirle. 2-3 tur döndür, Δ_t(g) tablosunu raporla.", "L2 ile aynı"],
-   ["L4 · Kendi causal student'ın", "Uçtan uca hat", "Wan2.2 TI2V-5B'den başla: aksiyon AdaLN dalı → teacher forcing → ODE distillation → self/long forcing. Referans olarak açık eğitim kodu olan projeleri kullan (aşağıda).", "8× üst sınıf GPU, haftalar mertebesi"]], [24, 30, 82, 34])
+   ["L4 · Kendi causal student'ın", "Uçtan uca hat", "Öğretmen olarak açık Iris-BiT'i kullan (ya da Wan2.2 TI2V-5B'den kendin eğit): aksiyon AdaLN dalı → teacher forcing → ODE distillation → self/long forcing. ABot-World'ün eğitim kodu açık olmadığı için açık eğitim kodu olan projeleri referans al (aşağıda).", "8× üst sınıf GPU, haftalar mertebesi"]], [24, 30, 82, 34])
 H2("10.1 Yaslanabileceğin açık ekosistem")
 B(["<b>Self-Forcing</b> (Adobe + UT Austin, NeurIPS 2025): causal distillation'ın referans yöntemi; rolling KV cache fikri buradan.",
    "<b>Matrix-Game 2.0</b> (Skywork): frame düzeyinde klavye/fare enjeksiyonu ve az adımlı causal distillation ile gerçek zamanlı model; ağırlıkları açık.",
@@ -240,9 +278,10 @@ B(["<b>Kapsam:</b> genel world model mi, dar bir alan mı (tek oyun, tek robot k
    "<b>Ses:</b> ilk sürümde dışarıda bırak. Ortak AV transformer Halo'nun işi ve 30B'de anlamlı.",
    "<b>Sunum katmanı:</b> inference Python/PyTorch'ta kalır; akış sunucusu (WebRTC/WebSocket, oturum yönetimi, girdi kuyruğu) Rust ile yazılabilir. Gecikme ölçümü bu katmanda yapılır."])
 H2("10.3 İlk iki hafta için somut liste")
-B(["Depoyu klonla, Docker imajını çek, 5B-LF ağırlıklarını indir, demoyu çalıştır.",
-   "Tek GPU'da FPS, VRAM ve tuş-ekran gecikmesini ölç; makaledeki 15.60 / 21.05 FPS rakamlarıyla karşılaştır.",
-   "pipeline/ ve wan/ klasörlerini oku; chunk döngüsünün ve aksiyon enjeksiyonunun akış şemasını çıkar.",
+B(["Depoyu klonla (yapıldı: third_party/ABot-World). NVIDIA GPU'lu bir makine kirala, Docker imajını çek, Iris ağırlıklarını indir, demoyu çalıştır.",
+   "Tek GPU'da FPS, VRAM ve tuş-ekran gecikmesini ölç; makaledeki 21.05 (hızlı decoder) / 16.97 (FantasyDecoder) FPS rakamlarıyla karşılaştır.",
+   "Aynı sahneyi Iris-BiT ile de üret: öğretmen-öğrenci farkı L1 için iyi bir taban çizgisi.",
+   "abot_world/iris/pipeline/causal_inference.py ve abot_world/iris/wan/modules/causal_model.py dosyalarını oku; chunk döngüsünün ve aksiyon enjeksiyonunun akış şemasını çıkar. Bu adım Mac'te de yapılabilir.",
    "30 vakalık fizik mini-benchmark'ını ve VLM hakem betiğini yaz.",
    "500h veri setinden 100 klip indir, formatı ve aksiyon etiketlerini incele.",
    "Karar noktası: genel mi dar alan mı; L2'ye hangi alt kümeyle girileceği."])
@@ -258,13 +297,16 @@ CODE("kinetra/\n"
      "│   ├── eventalign/       zaman-olay ataması ve attention maskesi          (L2)\n"
      "│   ├── rsi/              açık hesabı, softmax örnekleyici, tur kayıtları   (L3)\n"
      "│   └── train/            teacher forcing, distillation                     (L4)\n"
-     "└── server/               Rust akış sunucusu, gecikme ölçümü")
+     "├── server/               Rust akış sunucusu, gecikme ölçümü\n"
+     "└── third_party/\n"
+     "    └── ABot-World/       resmi depo klonu (git'e girmez)")
 
 # ---------- 12 ----------
 H1("12. Kaynaklar")
 B(["ABot-World-0.5: Reliable Physical Intelligence via Scaling. arXiv:2612.05986 · https://arxiv.org/abs/2612.05986",
    "Proje sayfası · https://amap-cvlab.github.io/ABot-World/",
-   "Kod ve ağırlıklar · https://github.com/amap-cvlab/ABot-World",
+   "Kod · https://github.com/amap-cvlab/ABot-World",
+   "Iris · https://huggingface.co/acvlab/ABot-World-0-5-5B-Iris · Iris-BiT · https://huggingface.co/acvlab/ABot-World-0-5-5B-Iris-BiT",
    "Wan2.2 TI2V-5B · https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B",
    "Self Forcing: Bridging the Train-Test Gap in Autoregressive Video Diffusion. arXiv:2506.08009",
    "Matrix-Game 2.0. arXiv:2508.13009",
