@@ -6,6 +6,7 @@ Fiziksel olarak tutarlı, etkileşimli video world model'i üzerine araştırma 
 ## İçerik
 
 - `docs/kinetra-arastirma.pdf`: makalenin derin dökümü (mimari, eğitim hattı, veri, runtime, sonuçlar, eleştirel okuma) ve uygulama yol haritası
+- `kinetra-arastirma.pdf`: raporun ilk sürümü (8 Aralık 2026, 8 sayfa); güncel sürüm `docs/` altındaki
 - `scripts/build_pdf.py`: raporu üreten betik (ReportLab + DejaVu)
 - `third_party/ABot-World/`: resmi deponun yerel klonu (git'e girmez, aşağıdaki komutla alınır)
 
@@ -29,21 +30,38 @@ Fiziksel olarak tutarlı, etkileşimli video world model'i üzerine araştırma 
 
 Ayrıntılar raporun 9. ve 10. bölümlerinde.
 
-## Referans depoyu almak
+## Kurulum
+
+Python 3 ve [GitHub CLI](https://cli.github.com) yeterli. `.env` gerekmiyor (`.env.example` yalnızca isteğe bağlı font dizinini gösterir).
+
+```bash
+gh repo clone metinemredonmez/Kinetra
+cd Kinetra
+python3 -m venv .venv
+.venv/bin/pip install reportlab matplotlib
+```
+
+Referans depo (isteğe bağlı, yaklaşık 270 MB; raporun dayandığı commit'e sabitlenir):
 
 ```bash
 git clone https://github.com/amap-cvlab/ABot-World.git third_party/ABot-World
+git -C third_party/ABot-World checkout ad97aac
 ```
 
 ## Raporu yeniden üretmek
 
+```bash
+.venv/bin/python scripts/build_pdf.py docs/kinetra-arastirma.pdf
+```
+
 Betik DejaVu fontlarını önce `KINETRA_FONT_DIR`'de, sonra Linux sistem dizinlerinde, en son matplotlib paketinde arar.
 macOS'ta matplotlib kurmak yeterli.
 
-```bash
-pip install reportlab matplotlib
-python3 scripts/build_pdf.py docs/kinetra-arastirma.pdf
-```
+## GitHub'a girmeyenler
+
+`.gitignore` şunları dışarıda tutar; hepsi yeniden indirilebilir ya da üretilebilir olmalı:
+`third_party/` (resmi depo klonu), `checkpoints/`, `*.safetensors`, `*.pt` (model ağırlıkları), `data/` (indirilen veri setleri), `.venv/`, `.env` ve anahtar dosyaları.
+Kendi ürettiğin veriyi `data/` altına koyma; GitHub'a gitmez.
 
 ## Kaynaklar
 
