@@ -7,3 +7,14 @@ data/
 third_party/
 *.safetensors
 *.pt
+
+# Sırlar: asla commit edilmez
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
